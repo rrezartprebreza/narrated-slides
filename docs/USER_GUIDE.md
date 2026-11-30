@@ -62,6 +62,11 @@ Press **Voice & export** (top right, or step 3 in the header).
 - **Delivery** (only for your own voices): Steady, Natural or Expressive. Your voice keeps the feeling you recorded it
   with; Delivery decides how much it varies. For a different mood, record another voice in that mood (for example
   "Me – energetic") and pick it for that video.
+- **Between slides**: Fade (the default; each slide fades in and fades out during the pause after its narration) or
+  Cut.
+- **Slide motion**: Still, or Slow zoom (a gentle 4% push-in while the slide is read, so long slides don't look frozen;
+  it crops about 2% at each edge). Animations and transitions inside your .pptx are not carried over: each slide is
+  shown as its final picture.
 - **Subtitles**: tick any of English, Shqip, Italiano, Português, Norsk and Türkçe. The narration's own language (marked
   *original*) is always included. The other languages are translated by the notes AI, so it must be set up (see Services).
   Each language becomes a subtitle track inside the MP4 (pick it in VLC, QuickTime or the page's player) and an SRT file

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.0 (2026-11-30)
+
+- **Between slides: Fade** (new default) or Cut. Slides fade in, and fade out during the pause after the narration,
+  so the voice is never over a dark frame. Subtitle timing is unchanged.
+- **Slide motion: Slow zoom**, a gentle push-in on each slide (rendered at double size so it moves smoothly).
+
 ## v1.8.3 (2026-11-28)
 
 - Preview plays one voice at a time: pressing again stops it, and a new preview cancels the one still loading, so

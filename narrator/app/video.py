@@ -37,21 +37,42 @@ def make_segment(
     size: tuple[int, int],
     pause: float,
     silent_seconds: float,
+    speech_len: float = 0.0,
+    transition: str = "cut",
+    motion: str = "none",
 ) -> float:
-    """Still image + (narration | silence) -> MP4. Returns the segment duration."""
+    """Still image + (narration | silence) -> MP4. Returns the segment duration.
+
+    transition "fade": the slide fades in from black and out again during the pause after the narration.
+    motion "zoom": a slow push-in (4%) so the picture isn't frozen while someone talks.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
     w, h = size
-    vf = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=yuv420p"
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "5", "-i", str(image)]
+    total = (speech_len + pause) if audio is not None else silent_seconds
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black"
+    filters = [fit]
+    if motion == "zoom" and total > 0:
+        frames = max(1, round(total * FPS))
+        # draw at twice the size first so the slow zoom moves smoothly instead of in whole-pixel steps
+        filters = [
+            f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=decrease,pad={w * 2}:{h * 2}:(ow-iw)/2:(oh-ih)/2:color=black",
+            f"zoompan=z='1+0.04*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={FPS}",
+        ]
+    if transition == "fade" and total > 0:
+        f = round(min(0.4, total / 4), 2)
+        filters += [f"fade=t=in:st=0:d={f}", f"fade=t=out:st={max(0.0, total - f):.2f}:d={f}"]
+    filters.append("format=yuv420p")
+    still = motion != "zoom"
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(5 if still else FPS), "-i", str(image)]
     if audio is not None:
         cmd += ["-i", str(audio), "-af", f"apad=pad_dur={pause:.2f}"]
-        tail = ["-shortest"]
+        tail = ["-t", f"{total:.3f}"] if speech_len > 0 else ["-shortest"]
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
         tail = ["-t", f"{silent_seconds:.2f}"]
     cmd += [
-        "-vf", vf,
-        "-c:v", "libx264", "-tune", "stillimage", "-preset", "veryfast", "-crf", "23", "-r", str(FPS),
+        "-vf", ",".join(filters),
+        "-c:v", "libx264", *(["-tune", "stillimage"] if still else []), "-preset", "veryfast", "-crf", "23", "-r", str(FPS),
         "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2",
         *tail,
         "-movflags", "+faststart",

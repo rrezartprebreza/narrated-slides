@@ -143,7 +143,7 @@ function voiceSelect(id) {
 }
 
 // ---------- state ----------
-const DEFAULTS = { voice: "", speed: 1, pause: 0.8, silent: 3, res: 1080, subs: [], style: "natural" };
+const DEFAULTS = { voice: "", speed: 1, pause: 0.8, silent: 3, res: 1080, subs: [], style: "natural", transition: "fade", motion: "none" };
 const SUB_LANGS = [["en", "English"], ["sq", "Shqip"], ["it", "Italiano"], ["pt", "Português"], ["no", "Norsk"], ["tr", "Türkçe"]];
 function voiceLangCode(v) {
   if (isAlbanian(v)) return "sq";
@@ -709,6 +709,15 @@ function renderExport() {
     return h("label", {}, input, h("span", {}, r + "p"));
   }));
 
+  const choice = (name, label, options, key) => h("div", { class: "seg", role: "radiogroup", "aria-label": label },
+    options.map(([val, text]) => {
+      const input = h("input", { type: "radio", name, value: val, checked: (st[key] || options[0][0]) === val });
+      input.addEventListener("change", () => { st[key] = val; persist(); });
+      return h("label", {}, input, h("span", {}, text));
+    }));
+  const transSeg = choice("transition", "Between slides", [["fade", "Fade"], ["cut", "Cut"]], "transition");
+  const motionSeg = choice("motion", "Slide motion", [["none", "Still"], ["zoom", "Slow zoom"]], "motion");
+
   const settings = h("div", { class: "card" },
     h("h2", {}, "Voice and timing"),
     h("div", { class: "form-grid" },
@@ -720,6 +729,9 @@ function renderExport() {
       h("label", { class: "field" }, "Pause after each slide (seconds)", pause),
       h("label", { class: "field" }, "Silent slide length (seconds)", silent),
       h("div", { class: "field wide" }, "Video size", resSeg),
+      h("div", { class: "field" }, "Between slides", transSeg),
+      h("div", { class: "field" }, "Slide motion", motionSeg,
+        h("p", { class: "sub-note" }, "Slow zoom moves the slide gently while it is read. It crops about 2% at the edges.")),
       subsField()));
 
 
@@ -804,7 +816,7 @@ function renderExport() {
     try {
       await flushSave();
       const { job_id } = await sendJSON(`/api/decks/${d.id}/render`, "POST", {
-        notes: S.notes, voice: st.voice || null, speed: Number(st.speed), pause: Number(st.pause), silent_seconds: Number(st.silent), resolution: Number(st.res), style: st.style || "natural",
+        notes: S.notes, voice: st.voice || null, speed: Number(st.speed), pause: Number(st.pause), silent_seconds: Number(st.silent), resolution: Number(st.res), style: st.style || "natural", transition: st.transition || "fade", motion: st.motion || "none",
         subtitle_languages: (st.subs || []).filter((c) => c === voiceLangCode(st.voice) || S.health?.llm_configured),
       });
       const res = await runJob(job_id, (j) => { bar.style.width = Math.round(j.progress * 100) + "%"; pct.textContent = Math.round(j.progress * 100) + "%"; stepEl.textContent = j.step; });

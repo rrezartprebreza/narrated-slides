@@ -124,7 +124,7 @@ def render_deck(deck_id: str, job: Job, req: dict) -> dict:
     for s in slides:
         if str(s["n"]) in req["notes"]:
             s["notes"] = req["notes"][str(s["n"])].strip()
-    state["settings"] = {k: req.get(k) for k in ("voice", "speed", "pause", "silent_seconds", "resolution", "subtitle_languages", "style")}
+    state["settings"] = {k: req.get(k) for k in ("voice", "speed", "pause", "silent_seconds", "resolution", "subtitle_languages", "style", "transition", "motion")}
     store.save(deck_id, state)
 
     if not any(tts.clean_for_speech(s["notes"]) for s in slides):
@@ -156,7 +156,8 @@ def render_deck(deck_id: str, job: Job, req: dict) -> dict:
             audio_files.append(audio)
             speech_len = video.probe_duration(audio)
         segment = seg_dir / f"seg-{s['n']:03d}.mp4"
-        seg_len = video.make_segment(d / "slides" / s["image"], audio, segment, size, req["pause"], req["silent_seconds"])
+        seg_len = video.make_segment(d / "slides" / s["image"], audio, segment, size, req["pause"], req["silent_seconds"],
+                                     speech_len, req.get("transition") or "cut", req.get("motion") or "none")
         segments.append(segment)
         if audio is not None:
             srt_entries.append((clock, speech_len, tts.clean_for_speech(s["notes"])))
