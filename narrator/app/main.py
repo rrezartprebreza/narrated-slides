@@ -74,6 +74,7 @@ class RenderRequest(BaseModel):
     resolution: Literal[720, 1080] = 1080
     transition: Literal["cut", "fade"] = "fade"  # between slides
     motion: Literal["none", "zoom"] = "none"  # slow push-in on each slide
+    end_hold: float = Field(2.5, ge=0, le=10)  # seconds the last slide stays after its narration
     subtitle_languages: list[Literal["en", "sq", "it", "pt", "no", "tr"]] = Field(default_factory=list, max_length=6)
 
 

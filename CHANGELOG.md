@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.1 (2026-11-30)
+
+- Fix: with your own voice, slides could be cut off before the narration finished (since 1.9.0). The length of each
+  narration is now measured exactly from the audio, and the voice service writes constant-bitrate MP3s.
+- **Hold the last slide** (default 2.5 s): the video ends calmly instead of stopping on the last word.
+- Fades never darken the slide while it is still being read; silence trimming keeps soft word endings.
+
 ## v1.9.0 (2026-11-30)
 
 - **Between slides: Fade** (new default) or Cut. Slides fade in, and fade out during the pause after the narration,

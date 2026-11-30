@@ -131,7 +131,7 @@ class Engine:
         return buf.getvalue()
 
 
-def tidy(audio, sr: int, keep_head: float = 0.05, keep_tail: float = 0.12, max_gap: float = 0.6):
+def tidy(audio, sr: int, keep_head: float = 0.08, keep_tail: float = 0.35, max_gap: float = 0.7):
     """Cut the silence Qwen3-TTS sometimes leaves before/after a sentence (it can run for seconds and makes the video
     feel stuck) and shorten very long pauses inside it."""
     import numpy as np
@@ -142,7 +142,7 @@ def tidy(audio, sr: int, keep_head: float = 0.05, keep_tail: float = 0.12, max_g
     if n == 0:
         return audio
     rms = np.sqrt((audio[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
-    loud = rms > max(float(rms.max()) * 0.02, 1e-4)  # about -34 dB below the loudest part
+    loud = rms > max(float(rms.max()) * 0.01, 1e-4)  # -40 dB below the loudest part: keeps soft word endings
     if not loud.any():
         return audio[:0]
     first, last = int(np.argmax(loud)), n - 1 - int(np.argmax(loud[::-1]))
@@ -327,7 +327,7 @@ def speech(req: SpeechRequest):
     speed = max(0.5, min(2.0, req.speed))
     filters = [] if abs(speed - 1.0) < 0.01 else ["-af", f"atempo={speed}"]
     if req.response_format == "mp3":
-        return Response(ffmpeg(["-f", "wav", "-i", "-", *filters, "-codec:a", "libmp3lame", "-q:a", "3", "-f", "mp3", "-"], audio),
+        return Response(ffmpeg(["-f", "wav", "-i", "-", *filters, "-codec:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", "-"], audio),
                         media_type="audio/mpeg")
     if filters:
         audio = ffmpeg(["-f", "wav", "-i", "-", *filters, "-f", "wav", "-"], audio)

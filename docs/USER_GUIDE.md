@@ -62,6 +62,8 @@ Press **Voice & export** (top right, or step 3 in the header).
 - **Delivery** (only for your own voices): Steady, Natural or Expressive. Your voice keeps the feeling you recorded it
   with; Delivery decides how much it varies. For a different mood, record another voice in that mood (for example
   "Me – energetic") and pick it for that video.
+- **Hold the last slide**: how long the last slide stays on screen after its narration (default 2.5 seconds), so
+  the video doesn't stop abruptly.
 - **Between slides**: Fade (the default; each slide fades in and fades out during the pause after its narration) or
   Cut.
 - **Slide motion**: Still, or Slow zoom (a gentle 4% push-in while the slide is read, so long slides don't look frozen;

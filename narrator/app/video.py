@@ -30,6 +30,26 @@ def probe_duration(path: Path) -> float:
         raise VideoError(f"Could not read the duration of {path.name}") from exc
 
 
+def audio_duration(path: Path) -> float:
+    """Exact length of an audio file, read from its packets.
+
+    The quick header-based estimate is wrong for MP3s encoded to a pipe with a variable bitrate (no length header):
+    it can report half the real length, which would cut the narration off."""
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time,duration_time",
+         "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True,
+    )
+    end = 0.0
+    for line in proc.stdout.splitlines():
+        try:
+            pts, dur = (float(x) for x in line.split(",")[:2])
+        except ValueError:
+            continue
+        end = max(end, pts + dur)
+    return end if end > 0 else probe_duration(path)
+
+
 def make_segment(
     image: Path,
     audio: Path | None,
@@ -59,13 +79,17 @@ def make_segment(
             f"zoompan=z='1+0.04*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps={FPS}",
         ]
     if transition == "fade" and total > 0:
-        f = round(min(0.4, total / 4), 2)
-        filters += [f"fade=t=in:st=0:d={f}", f"fade=t=out:st={max(0.0, total - f):.2f}:d={f}"]
+        f_in = round(min(0.5, total / 4), 2)
+        # fade out only inside the pause after the narration, so the last words are never over a darkening slide
+        f_out = round(min(0.7, pause if audio is not None else total / 4), 2)
+        filters.append(f"fade=t=in:st=0:d={f_in}")
+        if f_out > 0:
+            filters.append(f"fade=t=out:st={max(0.0, total - f_out):.2f}:d={f_out}")
     filters.append("format=yuv420p")
     still = motion != "zoom"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(5 if still else FPS), "-i", str(image)]
     if audio is not None:
-        cmd += ["-i", str(audio), "-af", f"apad=pad_dur={pause:.2f}"]
+        cmd += ["-i", str(audio), "-af", f"apad=pad_dur={pause:.2f},afade=t=in:d=0.02"]
         tail = ["-t", f"{total:.3f}"] if speech_len > 0 else ["-shortest"]
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]

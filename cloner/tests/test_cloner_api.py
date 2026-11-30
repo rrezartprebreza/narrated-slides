@@ -163,7 +163,7 @@ def test_tidy_cuts_long_silences():
     quiet = lambda sec: np.full(int(sr * sec), 1e-5, dtype=np.float32)
     audio = np.concatenate([quiet(1.0), tone(1.0), quiet(2.0), tone(0.5), quiet(3.5)])
     out = main.tidy(audio, sr)
-    assert 1.5 + 0.6 <= len(out) / sr <= 1.5 + 0.6 + 0.25  # speech kept, 1 s head and 3.5 s tail gone, gap shortened
+    assert 1.5 + 0.7 <= len(out) / sr <= 1.5 + 0.7 + 0.08 + 0.35 + 0.05  # 1 s head and 3.5 s tail gone, gap shortened
     short = np.concatenate([tone(1.0), quiet(0.3), tone(1.0)])
     assert abs(len(main.tidy(short, sr)) / sr - 2.3) < 0.15  # normal pauses untouched
     assert len(main.tidy(quiet(1.0), sr)) == 0

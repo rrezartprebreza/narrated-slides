@@ -149,7 +149,7 @@ function voiceSelect(id) {
 }
 
 // ---------- state ----------
-const DEFAULTS = { voice: "", speed: 1, pause: 0.8, silent: 3, res: 1080, subs: [], style: "natural", transition: "fade", motion: "none" };
+const DEFAULTS = { voice: "", speed: 1, pause: 0.8, silent: 3, res: 1080, subs: [], style: "natural", transition: "fade", motion: "none", endHold: 2.5 };
 const SUB_LANGS = [["en", "English"], ["sq", "Shqip"], ["it", "Italiano"], ["pt", "Português"], ["no", "Norsk"], ["tr", "Türkçe"]];
 function voiceLangCode(v) {
   if (isAlbanian(v)) return "sq";
@@ -709,6 +709,9 @@ function renderExport() {
   const silent = h("input", { type: "number", min: "0.5", max: "30", step: "0.5", value: st.silent, id: "silent" });
   silent.addEventListener("change", () => { st.silent = clamp(Number(silent.value), 0.5, 30, 3); silent.value = st.silent; persist(); renderSummary(); });
 
+  const endHold = h("input", { type: "number", min: "0", max: "10", step: "0.5", value: st.endHold ?? 2.5, id: "end-hold" });
+  endHold.addEventListener("change", () => { st.endHold = clamp(Number(endHold.value), 0, 10, 2.5); endHold.value = st.endHold; persist(); renderSummary(); });
+
   const resSeg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Video size" }, [1080, 720].map((r) => {
     const input = h("input", { type: "radio", name: "res", value: r, checked: Number(st.res) === r });
     input.addEventListener("change", () => { st.res = r; persist(); });
@@ -734,6 +737,7 @@ function renderExport() {
       h("div", { class: "field wide" }, h("label", { for: "speed" }, "Speaking speed ", speedVal), speed),
       h("label", { class: "field" }, "Pause after each slide (seconds)", pause),
       h("label", { class: "field" }, "Silent slide length (seconds)", silent),
+      h("label", { class: "field" }, "Hold the last slide (seconds)", endHold),
       h("div", { class: "field wide" }, "Video size", resSeg),
       h("div", { class: "field" }, "Between slides", transSeg),
       h("div", { class: "field" }, "Slide motion", motionSeg,
@@ -822,7 +826,7 @@ function renderExport() {
     try {
       await flushSave();
       const { job_id } = await sendJSON(`/api/decks/${d.id}/render`, "POST", {
-        notes: S.notes, voice: st.voice || null, speed: Number(st.speed), pause: Number(st.pause), silent_seconds: Number(st.silent), resolution: Number(st.res), style: st.style || "natural", transition: st.transition || "fade", motion: st.motion || "none",
+        notes: S.notes, voice: st.voice || null, speed: Number(st.speed), pause: Number(st.pause), silent_seconds: Number(st.silent), resolution: Number(st.res), style: st.style || "natural", transition: st.transition || "fade", motion: st.motion || "none", end_hold: Number(st.endHold ?? 2.5),
         subtitle_languages: (st.subs || []).filter((c) => c === voiceLangCode(st.voice) || S.health?.llm_configured),
       });
       const res = await runJob(job_id, (j) => { bar.style.width = Math.round(j.progress * 100) + "%"; pct.textContent = Math.round(j.progress * 100) + "%"; stepEl.textContent = j.step; });

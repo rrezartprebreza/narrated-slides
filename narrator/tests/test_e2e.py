@@ -274,6 +274,12 @@ def test_silent_slide_and_render_without_any_notes(client, deck_file):
     job = wait(client, r.json()["job_id"])
     assert job["status"] == "done", job
     assert job["result"]["seconds"] >= 3 * 2 + 1  # three 2 s silent slides + one spoken
+    held = job["result"]["seconds"]
+    r = client.post(f"/api/decks/{deck_id}/render",
+                    json={"notes": {**empty, "1": "Just one spoken slide."}, "silent_seconds": 2, "pause": 0,
+                          "resolution": 720, "end_hold": 0})
+    job = wait(client, r.json()["job_id"])
+    assert abs(held - job["result"]["seconds"] - 0.5) < 0.3  # last (silent) slide held 2.5 s by default instead of 2
 
 
 def test_generate_through_presenton(client):
