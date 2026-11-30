@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.2 (2026-11-30)
+
+- Fix "No such file or directory … slide-04.mp3": starting a second export of a deck while one was still running
+  made both write into (and clear) the same folder. The app now follows the export that is already running.
+
 ## v1.9.1 (2026-11-30)
 
 - Fix: with your own voice, slides could be cut off before the narration finished (since 1.9.0). The length of each

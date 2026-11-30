@@ -17,9 +17,10 @@ USER_ERRORS = (DeckError, TTSError, PresentonError, VideoError)
 
 
 class Job:
-    def __init__(self, kind: str):
+    def __init__(self, kind: str, key: str | None = None):
         self.id = uuid.uuid4().hex
         self.kind = kind
+        self.key = key  # e.g. the deck being rendered: only one such job at a time
         self.status = "queued"  # queued | running | done | error
         self.progress = 0.0
         self.step = "Waiting to start…"
@@ -55,8 +56,13 @@ class JobManager:
         self._keep = keep
         self._lock = threading.Lock()
 
-    def submit(self, kind: str, fn: Callable[[Job], dict | None]) -> Job:
-        job = Job(kind)
+    def active(self, kind: str, key: str) -> Job | None:
+        with self._lock:
+            return next((j for j in self._jobs.values()
+                         if j.kind == kind and j.key == key and j.status in ("queued", "running")), None)
+
+    def submit(self, kind: str, fn: Callable[[Job], dict | None], key: str | None = None) -> Job:
+        job = Job(kind, key)
         with self._lock:
             self._jobs[job.id] = job
             if len(self._jobs) > self._keep:

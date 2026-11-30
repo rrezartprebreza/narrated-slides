@@ -248,7 +248,11 @@ def render(deck_id: str, req: RenderRequest):
     payload = req.model_dump()
     payload["notes"] = _check_notes(payload["notes"])
     payload["voice"] = payload["voice"] or config.TTS_VOICE
-    job = manager.submit("render", lambda j: pipeline.render_deck(deck_id, j, payload))
+    # Two exports of the same deck would write into (and clear) the same folder: follow the running one instead.
+    running = manager.active("render", deck_id)
+    if running:
+        return {"job_id": running.id, "already_running": True}
+    job = manager.submit("render", lambda j: pipeline.render_deck(deck_id, j, payload), key=deck_id)
     return {"job_id": job.id}
 
 

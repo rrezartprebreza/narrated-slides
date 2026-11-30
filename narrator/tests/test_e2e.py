@@ -274,6 +274,15 @@ def test_silent_slide_and_render_without_any_notes(client, deck_file):
     job = wait(client, r.json()["job_id"])
     assert job["status"] == "done", job
     assert job["result"]["seconds"] >= 3 * 2 + 1  # three 2 s silent slides + one spoken
+    # a second export of the same deck while one runs follows the running one (they would share a folder)
+    from app.jobs import manager
+    first = client.post(f"/api/decks/{deck_id}/render", json={"notes": {**empty, "1": "One."}, "resolution": 720}).json()
+    second = client.post(f"/api/decks/{deck_id}/render", json={"notes": {**empty, "1": "One."}, "resolution": 720}).json()
+    if manager.get(first["job_id"]).status in ("queued", "running") and second.get("already_running"):
+        assert second["job_id"] == first["job_id"]
+    wait(client, first["job_id"])
+    wait(client, second["job_id"])
+    assert manager.active("render", deck_id) is None
     held = job["result"]["seconds"]
     r = client.post(f"/api/decks/{deck_id}/render",
                     json={"notes": {**empty, "1": "Just one spoken slide."}, "silent_seconds": 2, "pause": 0,

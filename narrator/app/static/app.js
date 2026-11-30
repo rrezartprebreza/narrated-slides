@@ -825,10 +825,11 @@ function renderExport() {
     const tick = setInterval(() => (elapsed.textContent = fmtDur((Date.now() - started) / 1000)), 1000);
     try {
       await flushSave();
-      const { job_id } = await sendJSON(`/api/decks/${d.id}/render`, "POST", {
+      const { job_id, already_running } = await sendJSON(`/api/decks/${d.id}/render`, "POST", {
         notes: S.notes, voice: st.voice || null, speed: Number(st.speed), pause: Number(st.pause), silent_seconds: Number(st.silent), resolution: Number(st.res), style: st.style || "natural", transition: st.transition || "fade", motion: st.motion || "none", end_hold: Number(st.endHold ?? 2.5),
         subtitle_languages: (st.subs || []).filter((c) => c === voiceLangCode(st.voice) || S.health?.llm_configured),
       });
+      if (already_running) toast("This deck is already being exported. Showing that export's progress; change settings after it finishes.", "info", 7000);
       const res = await runJob(job_id, (j) => { bar.style.width = Math.round(j.progress * 100) + "%"; pct.textContent = Math.round(j.progress * 100) + "%"; stepEl.textContent = j.step; });
       for (const w of res?.warnings || []) toast(w, "error", 9000);
       await loadDeckKeepingNotes(d.id);
