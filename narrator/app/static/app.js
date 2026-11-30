@@ -139,6 +139,12 @@ function voiceSelect(id) {
     document.dispatchEvent(new Event("ns-voice-changed"));
   });
   sel.classList.add("voice-pick");
+  // The saved voice may be gone (deleted, or its service is off). Then the list would *show* another voice while
+  // previews and exports still asked for the old one, so switch the setting to what is shown.
+  if (S.voices.length && st.voice !== sel.value) {
+    st.voice = sel.value;
+    store.set("ns-settings", S.settings);
+  }
   return sel;
 }
 
