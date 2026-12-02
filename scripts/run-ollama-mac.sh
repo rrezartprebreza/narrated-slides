@@ -61,7 +61,7 @@ case "${1:-}" in
       up || { echo "Ollama did not start. See $LOGFILE" >&2; exit 1; }
       echo "Ollama started on the Mac GPU. It keeps running after you close Terminal."
     fi
-    echo "Getting the model $MODEL (downloads once, about 2 GB)..."
+    echo "Getting the model $MODEL (downloads once)..."
     ollama pull "$MODEL"
     set_env NOTES_LLM_BASE_URL "$HOST_URL/v1"
     set_env NOTES_LLM_MODEL "$MODEL"

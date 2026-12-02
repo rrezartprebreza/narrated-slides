@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import http.client
 import json
 import mimetypes
 import shutil
@@ -36,7 +37,30 @@ class App:
         self.base = base.rstrip("/")
 
     def call(self, method: str, path: str, body: dict | None = None, raw: bytes | None = None,
-             content_type: str | None = None, timeout: float = 120):
+             content_type: str | None = None, timeout: float = 120, tries: int = 4):
+        """One API call; a dropped connection (app restarting, busy) is retried a few times."""
+        for attempt in range(tries):
+            try:
+                return self._call(method, path, body, raw, content_type, timeout)
+            except AppError as exc:
+                if not getattr(exc, "transient", False) or attempt == tries - 1:
+                    raise
+                time.sleep(5 * (attempt + 1))
+
+    def ready(self, wait: float = 120) -> dict:
+        """Wait until the app answers (it may have just been restarted)."""
+        deadline = time.time() + wait
+        while True:
+            try:
+                return self._call("GET", "/api/health", None, None, None, 10)
+            except AppError:
+                if time.time() > deadline:
+                    raise
+                print("    waiting for the app to start…", end="\r", flush=True)
+                time.sleep(3)
+
+    def _call(self, method: str, path: str, body: dict | None, raw: bytes | None, content_type: str | None,
+              timeout: float):
         data, headers = raw, {}
         if body is not None:
             data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
@@ -53,8 +77,10 @@ class App:
             except Exception:
                 detail = exc.reason
             raise AppError(f"{method} {path}: {exc.code} {detail}") from None
-        except error.URLError as exc:
-            raise AppError(f"Can't reach the app at {self.base} ({exc.reason}). Is it running?") from None
+        except (error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as exc:
+            err = AppError(f"Can't reach the app at {self.base} ({getattr(exc, 'reason', exc)}). Is it running?")
+            err.transient = True
+            raise err from None
 
     def upload(self, path: Path) -> tuple[str, str]:
         boundary = uuid.uuid4().hex
@@ -119,7 +145,7 @@ def main() -> int:
     out = args.out or args.folder / "videos"
     out.mkdir(parents=True, exist_ok=True)
     app = App(args.url)
-    health = app.call("GET", "/api/health")
+    health = app.ready()
     if args.voice and args.voice not in app.call("GET", "/api/voices")["voices"]:
         print(f"Voice '{args.voice}' is not available. Check the voice services, or pick one from /api/voices.")
         return 1
