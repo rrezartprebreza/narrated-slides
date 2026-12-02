@@ -513,3 +513,39 @@ def test_voice_service_crash_gives_memory_hint(monkeypatch):
     with pytest.raises(tts.TTSError) as err:
         tts.speech("Hello there.", "clone_me")
     assert "memory" in str(err.value) and len(calls) == 3
+
+
+def test_batch_render_script(client, deck_file, tmp_path, monkeypatch):
+    """scripts/batch-render.py against the real app: notes review, videos, resume, log."""
+    import importlib.util
+    import shutil as sh
+    import sys as _sys
+
+    from app.main import app as narrator_app
+
+    url = _serve(narrator_app)
+    spec = importlib.util.spec_from_file_location("batch", Path(__file__).parents[2] / "scripts" / "batch-render.py")
+    batch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(batch)
+    folder = tmp_path / "course"
+    folder.mkdir()
+    sh.copy(deck_file, folder / "Unit 1.pptx")
+    sh.copy(deck_file, folder / "Unit 2.pptx")
+
+    def run(*extra):
+        monkeypatch.setattr(_sys, "argv", ["batch-render.py", str(folder), "--url", url, "--resolution", "720", *extra])
+        return batch.main()
+
+    assert run("--notes-only", "--ai-notes") == 0
+    review = Presentation(str(folder / "videos" / "Unit 1-with-notes.pptx"))
+    assert all(s.notes_slide.notes_text_frame.text.strip() for i, s in enumerate(review.slides) if i != 3)  # 3 is hidden
+    assert run("--ai-notes", "--subs", "en", "--only", "Unit 1") == 0
+    videos = folder / "videos"
+    assert (videos / "Unit 1.mp4").exists() and (videos / "Unit 1.srt").exists()
+    assert not (videos / "Unit 2.mp4").exists()
+    assert video.probe_duration(videos / "Unit 1.mp4") > 3
+    stamp = (videos / "Unit 1.mp4").stat().st_mtime
+    assert run() == 0  # resumes: Unit 1 skipped, Unit 2 made
+    assert (videos / "Unit 1.mp4").stat().st_mtime == stamp and (videos / "Unit 2.mp4").exists()
+    log = (videos / "batch-log.csv").read_text()
+    assert log.count(",ok,") == 2 and log.count(",notes,") == 2

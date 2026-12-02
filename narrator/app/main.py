@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, config, llm, pipeline, presenton, store, tts, video
+from . import __version__, config, llm, pipeline, pptx_tools, presenton, store, tts, video
 from .jobs import manager
 
 STATIC = Path(__file__).parent / "static"
@@ -221,6 +221,17 @@ def save_notes(deck_id: str, req: NotesRequest):
             s["notes"] = notes[str(s["n"])].strip()
     store.save(deck_id, state)
     return {"ok": True}
+
+
+@app.get("/api/decks/{deck_id}/notes.pptx")
+def deck_with_notes(deck_id: str):
+    """The original deck with the current notes written in, without recording anything (for review)."""
+    state = _deck_or_404(deck_id)
+    d = store.deck_dir(deck_id)
+    dst = d / "notes-review.pptx"
+    pptx_tools.write_notes(d / "source.pptx", dst, {s["source_index"]: s["notes"] for s in state["slides"]})
+    return FileResponse(dst, filename=f"{state['name']}-with-notes.pptx",
+                        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation")
 
 
 @app.get("/api/decks/{deck_id}/slides/{n}.jpg")

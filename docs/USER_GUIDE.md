@@ -114,3 +114,26 @@ No. Each slide becomes one still picture in the video.
 
 **How long does it take?**
 It depends on your computer: speech is generated on the CPU. Try the sample deck to see how long it takes for you. The first export is slower because the voice model warms up.
+
+## Many decks at once (a whole course)
+
+`scripts/batch-render.py` turns a folder of .pptx files into videos, one after another, using the running app. It needs
+only the python3 that comes with macOS.
+
+```bash
+# 1. Optional: let the notes AI fill slides that have no notes, and review them first
+python3 scripts/batch-render.py ~/Desktop/Course --notes-only --ai-notes
+#    -> ~/Desktop/Course/videos/<deck>-with-notes.pptx; fix anything in PowerPoint, save them over the originals
+
+# 2. Make the videos
+python3 scripts/batch-render.py ~/Desktop/Course --voice clone_rrezart_new --subs en,sq
+```
+
+- Videos go to `<folder>/videos/<deck>.mp4`, with `<deck>.srt`, `<deck>-subtitles.zip` (extra languages) and
+  `<deck>-with-notes.pptx` (what was read). `videos/batch-log.csv` lists every deck and its result.
+- It can be stopped any time (Ctrl+C). Run the same command again and it continues: decks that already have a video are
+  skipped (`--redo` makes them again).
+- Same options as the export screen: `--style`, `--speed`, `--pause`, `--silent`, `--end-hold`, `--transition`,
+  `--motion`, `--resolution`. `--only "Unit_3"` limits it to some decks. `python3 scripts/batch-render.py --help` lists all.
+- Voice ids are listed at http://127.0.0.1:8000/api/voices (your own voices start with `clone_`).
+

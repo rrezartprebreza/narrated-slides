@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.10.0 (2026-12-02)
+
+- `scripts/batch-render.py`: make videos for a whole folder of decks (a course) in one go, resumable, with a CSV log.
+  `--notes-only --ai-notes` first prepares decks with AI-written notes for review.
+- `GET /api/decks/{id}/notes.pptx`: the deck with its current notes, without recording.
+
 ## v1.9.2 (2026-11-30)
 
 - Fix "No such file or directory … slide-04.mp3": starting a second export of a deck while one was still running
