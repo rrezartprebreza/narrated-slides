@@ -19,6 +19,7 @@ import argparse
 import csv
 import json
 import mimetypes
+import shutil
 import sys
 import time
 import uuid
@@ -65,18 +66,18 @@ class App:
 
     def wait(self, job_id: str, label: str) -> dict:
         last = ""
+        width = max(20, shutil.get_terminal_size((100, 20)).columns - 1)  # one line that updates in place
         while True:
             job = self.call("GET", f"/api/jobs/{job_id}")
             line = f"    {label}: {round(job['progress'] * 100):3d}%  {job['step']}"
             if line != last:
-                print(line[:110].ljust(110), end="\r", flush=True)
+                print("\r" + line[:width].ljust(width), end="", flush=True)
                 last = line
-            if job["status"] == "done":
-                print(" " * 110, end="\r")
+            if job["status"] in ("done", "error"):
+                print("\r" + " " * width + "\r", end="", flush=True)
+                if job["status"] == "error":
+                    raise AppError(job["error"])
                 return job["result"]
-            if job["status"] == "error":
-                print(" " * 110, end="\r")
-                raise AppError(job["error"])
             time.sleep(2)
 
     def download(self, deck_id: str, name: str, dest: Path) -> bool:
