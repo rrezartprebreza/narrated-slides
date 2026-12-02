@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.10.1 (2026-12-02)
+
+- Subtitle translation tries harder (smaller batches, retries, plain-text answers) and keeps a line in the original
+  language if it still can't be translated, instead of dropping the whole language. The export says how many lines.
+- batch-render.py: progress stays on one line in narrow Terminal windows.
+
 ## v1.10.0 (2026-12-02)
 
 - `scripts/batch-render.py`: make videos for a whole folder of decks (a course) in one go, resumable, with a CSV log.

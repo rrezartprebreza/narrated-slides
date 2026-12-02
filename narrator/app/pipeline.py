@@ -182,7 +182,11 @@ def render_deck(deck_id: str, job: Job, req: dict) -> dict:
             job.update(f"Translating subtitles into {name}…", 0.87 + 0.08 * k / len(langs))
             path = out / f"narration.{code}.srt"
             try:
-                texts = None if code == source_lang else llm.translate_lines(lines, name)
+                missed: list[int] = []
+                texts = None if code == source_lang else llm.translate_lines(lines, name, missed=missed)
+                if missed:
+                    warnings.append(f"{name} subtitles: {len(missed)} of {len(lines)} lines could not be translated "
+                                    "and were left in the original language.")
             except Exception as exc:
                 warnings.append(f"{name} subtitles failed: {exc}")
                 continue

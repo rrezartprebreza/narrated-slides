@@ -118,8 +118,25 @@ def _parse_array(text: str, n: int) -> list[str] | None:
     return out if all(out) else None
 
 
-def translate_lines(lines: list[str], language: str, batch: int = 30) -> list[str]:
-    """Translate subtitle lines into `language`, keeping the count and order."""
+def _translate_one(line: str, language: str) -> str | None:
+    """One subtitle line, trying hard: JSON twice, then plain text (small models often break the JSON format)."""
+    for _ in range(2):
+        one = _parse_array(_chat(TRANSLATE_PROMPT, f"Translate this 1 subtitle line into {language}:\n"
+                                 + json.dumps([line], ensure_ascii=False)), 1)
+        if one:
+            return one[0]
+    plain = _chat(f"You translate subtitles into {language}. Reply with the translation only: no quotes, no notes.",
+                  line).strip().strip('"\u201c\u201d').strip()
+    if plain and len(plain) < 4 * len(line) + 40 and "\n\n" not in plain:
+        return plain
+    return None
+
+
+def translate_lines(lines: list[str], language: str, batch: int = 30, missed: list[int] | None = None) -> list[str]:
+    """Translate subtitle lines into `language`, keeping the count and order.
+
+    A line the model can't translate stays in the original language (its index is added to `missed`), so one bad
+    answer never costs the whole subtitle track."""
     if not configured():
         raise RuntimeError("Translating subtitles needs the notes AI (set NOTES_LLM_BASE_URL and NOTES_LLM_MODEL).")
     result: list[str] = []
@@ -127,13 +144,26 @@ def translate_lines(lines: list[str], language: str, batch: int = 30) -> list[st
         chunk = lines[i:i + batch]
         user = f"Translate these {len(chunk)} subtitle lines into {language}:\n" + json.dumps(chunk, ensure_ascii=False)
         parsed = _parse_array(_chat(TRANSLATE_PROMPT, user), len(chunk))
-        if parsed is None:  # model broke the format: fall back to one line at a time
+        if parsed is None and len(chunk) > 5:  # model broke the format: try smaller pieces first
             parsed = []
-            for line in chunk:
-                one = _parse_array(_chat(TRANSLATE_PROMPT, f"Translate this 1 subtitle line into {language}:\n"
-                                         + json.dumps([line], ensure_ascii=False)), 1)
+            for j in range(0, len(chunk), 5):
+                part = chunk[j:j + 5]
+                got = _parse_array(_chat(TRANSLATE_PROMPT, f"Translate these {len(part)} subtitle lines into "
+                                         f"{language}:\n" + json.dumps(part, ensure_ascii=False)), len(part))
+                if got is None:
+                    parsed = None
+                    break
+                parsed += got
+        if parsed is None:  # last resort: one line at a time
+            parsed = []
+            for k, line in enumerate(chunk):
+                one = _translate_one(line, language)
                 if one is None:
-                    raise RuntimeError(f"The model did not return a usable {language} translation.")
-                parsed += one
+                    if missed is not None:
+                        missed.append(i + k)
+                    one = line
+                parsed.append(one)
         result += parsed
+    if missed is not None and len(missed) == len(lines):
+        raise RuntimeError(f"The model did not return a usable {language} translation.")
     return result
