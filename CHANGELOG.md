@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.12.0 (2026-12-03)
+
+- Notes under a `[Sources]`, `[References]`, `[Author notes]` (or any `[Heading]`) line are kept but not read aloud,
+  and web addresses and DOIs are skipped everywhere. Previously reference lists and URLs were narrated.
+
 ## v1.11.0 (2026-12-03)
 
 - `batch-render.py --subs-only`: add missing subtitle languages to finished videos without recording them again.

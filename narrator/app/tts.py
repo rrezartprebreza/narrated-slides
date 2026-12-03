@@ -13,8 +13,25 @@ class TTSError(Exception):
     pass
 
 
+# A line that is only a bracketed heading, e.g. "[Sources]", "[References]" or "[Author notes]", starts a part of the
+# notes that is kept in the deck but not read aloud (sources, presenter tips, review comments).
+_UNSPOKEN = re.compile(r"^[ \t]*\[[^\]\n]{1,40}\][ \t]*(?::.*)?$", re.M)
+_URL = re.compile(r"\(?\b(?:https?://|www\.)\S+", re.I)
+_DOI = re.compile(r"\b(?:doi:\s*|https?://doi\.org/)?10\.\d{4,9}/\S+?(?=[.,;)]*(?:\s|$))", re.I)
+
+
+def spoken_part(text: str) -> str:
+    """The part of the notes meant to be read: everything before the first [Heading] line, without links or DOIs."""
+    text = _UNSPOKEN.split(text or "", maxsplit=1)[0]
+    text = _DOI.sub("", _URL.sub("", text))
+    text = re.sub(r"[,;]?\s*doi:?\s*(?=[.,;)]|$)", "", text, flags=re.I)
+    text = re.sub(r"\(\s*\)", "", text)
+    return re.sub(r"\s*,\s*(?=[.;])", "", text)  # "2019, ." left behind by a removed DOI
+
+
 def clean_for_speech(text: str) -> str:
     """Light normalisation so the engine does not read markup aloud."""
+    text = spoken_part(text)
     text = re.sub(r"[*_`#>]+", "", text)
     text = re.sub(r"\s*\n+\s*", " ", text)
     return re.sub(r"\s{2,}", " ", text).strip()

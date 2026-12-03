@@ -115,6 +115,24 @@ No. Each slide becomes one still picture in the video.
 **How long does it take?**
 It depends on your computer: speech is generated on the CPU. Try the sample deck to see how long it takes for you. The first export is slower because the voice model warms up.
 
+## Notes that are not read aloud
+
+Speaker notes can hold more than the narration. Put sources, presenter tips or review comments under a line that is
+only a heading in square brackets, and everything from there on stays in the deck but is not spoken:
+
+```
+Narration that is read aloud.
+
+[Sources]
+WHO (2024). Guidance on large multi-modal models. https://www.who.int/...
+
+[Author notes]
+Reviewer asked for a clearer example here.
+```
+
+Web addresses and DOIs are never read aloud, wherever they appear. Write notes as narration for the learner
+("In this unit we…"), not as instructions to a presenter ("Explain…"), because the voice reads them word for word.
+
 ## Many decks at once (a whole course)
 
 `scripts/batch-render.py` turns a folder of .pptx files into videos, one after another, using the running app. It needs
