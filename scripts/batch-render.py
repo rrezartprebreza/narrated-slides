@@ -10,6 +10,9 @@ Only the Python standard library is needed, so it runs with the python3 that com
     # 2. make the videos (resumable: decks that already have a video are skipped)
     python3 scripts/batch-render.py ~/Desktop/ENGLISH_LatestVersions --voice clone_rrezart_new --subs en,sq
 
+    # 3. later: add subtitle languages that are missing, without recording the videos again (needs ffmpeg)
+    python3 scripts/batch-render.py ~/Desktop/ENGLISH_LatestVersions --subs-only --subs en,sq,it,pt,no,tr
+
 Each video lands in <folder>/videos as <deck>.mp4, with <deck>.srt (and <deck>-subtitles.zip for extra
 languages) and <deck>-with-notes.pptx (the script that was read). A log is kept in videos/batch-log.csv.
 """
@@ -20,6 +23,10 @@ import csv
 import http.client
 import json
 import mimetypes
+import re
+import subprocess
+import tempfile
+import zipfile
 import shutil
 import sys
 import time
@@ -30,6 +37,86 @@ from urllib import error, request
 
 class AppError(Exception):
     pass
+
+
+# code: (iso 639-2, track title), as the app writes them
+LANGS = {"en": ("eng", "English"), "sq": ("sqi", "Shqip"), "it": ("ita", "Italiano"), "pt": ("por", "Português"),
+         "no": ("nor", "Norsk"), "tr": ("tur", "Türkçe")}
+
+
+def read_srt(text: str) -> list[tuple[str, str]]:
+    """[(timing line, text)] from an SRT file."""
+    cues = []
+    for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()):
+        rows = block.split("\n")
+        timing = next((i for i, r in enumerate(rows) if "-->" in r), None)
+        if timing is not None:
+            cues.append((rows[timing], " ".join(r.strip() for r in rows[timing + 1:] if r.strip())))
+    return cues
+
+
+def write_srt(cues: list[tuple[str, str]], texts: list[str]) -> str:
+    return "\n".join(f"{i}\n{timing}\n{text}\n" for i, ((timing, _), text) in enumerate(zip(cues, texts), 1))
+
+
+def add_missing_subtitles(app: "App", out: Path, stem: str, wanted: list[str]) -> str:
+    """Translate the languages a finished video is missing and put them into its subtitle zip and MP4."""
+    mp4, srt, bundle = out / f"{stem}.mp4", out / f"{stem}.srt", out / f"{stem}-subtitles.zip"
+    if not mp4.exists() or not srt.exists():
+        return "no video yet"
+    files: dict[str, str] = {}
+    if bundle.exists():
+        with zipfile.ZipFile(bundle) as zf:
+            for name in zf.namelist():
+                m = re.fullmatch(r"narration\.([a-z]{2})\.srt", name)
+                if m:
+                    files[m.group(1)] = zf.read(name).decode("utf-8")
+    source = srt.read_text(encoding="utf-8")
+    files.setdefault("en", source)
+    missing = [c for c in wanted if c not in files]
+    if not missing:
+        return "complete"
+    cues = read_srt(source)
+    lines = [t for _, t in cues]
+    notes = []
+    for code in missing:
+        job = app.call("POST", "/api/translate", {"lines": lines, "language": code})
+        res = app.wait(job["job_id"], f"translating into {LANGS[code][1]}")
+        if len(res["lines"]) != len(lines):
+            notes.append(f"{code} failed")
+            continue
+        files[code] = write_srt(cues, res["lines"])
+        if res.get("missed"):
+            notes.append(f"{code}: {res['missed']} lines left in English")
+    order = [c for c in LANGS if c in files]
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for code in order:
+            path = Path(tmp) / f"narration.{code}.srt"
+            path.write_text(files[code], encoding="utf-8")
+            paths.append((code, path))
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4)]
+        for _, path in paths:
+            cmd += ["-i", str(path)]
+        cmd += ["-map", "0:v", "-map", "0:a?"] + sum((["-map", str(i + 1)] for i in range(len(paths))), [])
+        cmd += ["-c:v", "copy", "-c:a", "copy", "-c:s", "mov_text"]
+        for i, (code, _) in enumerate(paths):
+            cmd += [f"-metadata:s:s:{i}", f"language={LANGS[code][0]}", f"-metadata:s:s:{i}", f"title={LANGS[code][1]}"]
+        new_mp4 = out / f"{stem}.subs.mp4"
+        cmd += ["-disposition:s:0", "default", "-movflags", "+faststart", str(new_mp4)]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+        except FileNotFoundError:
+            raise AppError("ffmpeg is not installed on this Mac (brew install ffmpeg)") from None
+        except subprocess.CalledProcessError as exc:
+            raise AppError(f"ffmpeg failed: {exc.stderr.decode(errors='replace')[-300:]}") from None
+        new_zip = out / f"{stem}-subtitles.zip.part"
+        with zipfile.ZipFile(new_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            for code, path in paths:
+                zf.write(path, path.name)
+        new_mp4.replace(mp4)
+        new_zip.replace(bundle)
+    return "added " + ", ".join(c for c in missing if c in files) + (f" ({'; '.join(notes)})" if notes else "")
 
 
 class App:
@@ -133,6 +220,8 @@ def main() -> int:
     ap.add_argument("--ai-notes", action="store_true", help="let the notes AI write notes for slides that have none")
     ap.add_argument("--sentences", type=int, default=3, help="sentences per AI-written note")
     ap.add_argument("--notes-only", action="store_true", help="only prepare <deck>-with-notes.pptx for review, no video")
+    ap.add_argument("--subs-only", action="store_true",
+                    help="keep existing videos and only add the --subs languages they are missing (needs ffmpeg)")
     ap.add_argument("--only", default="", help="only decks whose file name contains this text")
     ap.add_argument("--redo", action="store_true", help="make videos again even if they exist")
     ap.add_argument("--keep", action="store_true", help="keep the decks in the app afterwards (default: remove them)")
@@ -149,6 +238,23 @@ def main() -> int:
     if args.voice and args.voice not in app.call("GET", "/api/voices")["voices"]:
         print(f"Voice '{args.voice}' is not available. Check the voice services, or pick one from /api/voices.")
         return 1
+    if args.subs_only:
+        if not health.get("llm"):
+            print("Adding subtitles needs the notes AI. Start it first (./scripts/run-ollama-mac.sh start).")
+            return 1
+        wanted = [c.strip() for c in args.subs.split(",") if c.strip()]
+        print(f"Adding missing subtitles ({', '.join(wanted)}) to the videos in {out}\n")
+        failed = 0
+        for i, path in enumerate(decks, 1):
+            try:
+                result = add_missing_subtitles(app, out, path.stem, wanted)
+            except AppError as exc:
+                result, failed = f"FAILED: {exc}", failed + 1
+            except KeyboardInterrupt:
+                print("\nStopped. Run the same command again to continue.")
+                return 130
+            print(f"[{i}/{len(decks)}] {path.stem}: {result}")
+        return 1 if failed else 0
     if args.ai_notes and not health.get("llm"):
         print("The notes AI is not running, so --ai-notes can't be used. Start it, or drop --ai-notes.")
         return 1

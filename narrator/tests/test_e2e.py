@@ -549,3 +549,16 @@ def test_batch_render_script(client, deck_file, tmp_path, monkeypatch):
     assert (videos / "Unit 1.mp4").stat().st_mtime == stamp and (videos / "Unit 2.mp4").exists()
     log = (videos / "batch-log.csv").read_text()
     assert log.count(",ok,") == 2 and log.count(",notes,") == 2
+
+    # add a missing language to finished videos without recording them again
+    before = video.probe_duration(videos / "Unit 1.mp4")
+    assert run("--subs-only", "--subs", "en,sq") == 0
+    with zipfile.ZipFile(videos / "Unit 1-subtitles.zip") as zf:
+        assert sorted(zf.namelist()) == ["narration.en.srt", "narration.sq.srt"]
+        assert zf.read("narration.sq.srt").decode().count("-->") == zf.read("narration.en.srt").decode().count("-->")
+    streams = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries", "stream_tags=language",
+                              "-of", "csv=p=0", str(videos / "Unit 1.mp4")], capture_output=True, text=True).stdout.split()
+    assert streams == ["eng", "sqi"]
+    assert abs(video.probe_duration(videos / "Unit 1.mp4") - before) < 0.1
+    assert (videos / "Unit 2-subtitles.zip").exists()  # Unit 2 had no zip: built from its .srt
+    assert run("--subs-only", "--subs", "en,sq") == 0  # nothing missing now

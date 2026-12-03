@@ -135,5 +135,8 @@ python3 scripts/batch-render.py ~/Desktop/Course --voice clone_rrezart_new --sub
   skipped (`--redo` makes them again).
 - Same options as the export screen: `--style`, `--speed`, `--pause`, `--silent`, `--end-hold`, `--transition`,
   `--motion`, `--resolution`. `--only "Unit_3"` limits it to some decks. `python3 scripts/batch-render.py --help` lists all.
+- **Add subtitle languages later** without recording again: `--subs-only --subs en,sq,it,pt,no,tr` translates only
+  the languages each finished video is missing and adds them to its MP4 and subtitle zip (needs `brew install ffmpeg`
+  and the notes AI).
 - Voice ids are listed at http://127.0.0.1:8000/api/voices (your own voices start with `clone_`).
 

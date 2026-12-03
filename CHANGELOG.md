@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.11.0 (2026-12-03)
+
+- `batch-render.py --subs-only`: add missing subtitle languages to finished videos without recording them again.
+- `POST /api/translate`: translate subtitle lines into one of the six languages (used by `--subs-only`).
+
 ## v1.10.2 (2026-12-03)
 
 - Subtitle translation: a slow answer (timeout) now falls back to smaller pieces instead of losing the language;

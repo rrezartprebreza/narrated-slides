@@ -64,6 +64,11 @@ class SuggestRequest(BaseModel):
     language: str | None = Field(None, max_length=40)  # e.g. "Albanian"; None = same language as the slide
 
 
+class TranslateRequest(BaseModel):
+    lines: list[str] = Field(..., max_length=20000)
+    language: Literal["en", "sq", "it", "pt", "no", "tr"]
+
+
 class RenderRequest(BaseModel):
     notes: dict[str, str] = {}
     voice: str | None = None
@@ -221,6 +226,22 @@ def save_notes(deck_id: str, req: NotesRequest):
             s["notes"] = notes[str(s["n"])].strip()
     store.save(deck_id, state)
     return {"ok": True}
+
+
+@app.post("/api/translate")
+def translate(req: TranslateRequest):
+    """Translate subtitle lines (used to add languages to videos that already exist)."""
+    if not llm.configured():
+        raise HTTPException(400, "Translating needs the notes AI. Start it first.")
+    name = pipeline.SUBTITLE_LANGUAGES[req.language][0]
+
+    def work(job):
+        job.update(f"Translating {len(req.lines)} lines into {name}…", 0.1)
+        missed: list[int] = []
+        lines = llm.translate_lines(req.lines, name, missed=missed)
+        return {"lines": lines, "missed": len(missed)}
+
+    return {"job_id": manager.submit("translate", work).id}
 
 
 @app.get("/api/decks/{deck_id}/notes.pptx")
