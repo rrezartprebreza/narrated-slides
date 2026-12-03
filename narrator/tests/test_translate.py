@@ -55,3 +55,14 @@ def test_nothing_translated_is_an_error(fake):
     fake(lambda s, u: "")
     with pytest.raises(RuntimeError, match="usable Turkish"):
         llm.translate_lines(["a", "b"], "Turkish", missed=[])
+
+
+def test_timeout_falls_back_instead_of_failing(fake, monkeypatch):
+    import httpx
+
+    def reply(system, user):
+        if "[" in user and len(_lines(user)) > 5:
+            raise httpx.ReadTimeout("slow")
+        return json.dumps([f"T:{x}" for x in _lines(user)])
+    fake(reply)
+    assert llm.translate_lines([str(i) for i in range(8)], "Albanian") == [f"T:{i}" for i in range(8)]

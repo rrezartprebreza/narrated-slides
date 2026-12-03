@@ -55,7 +55,8 @@ case "${1:-}" in
         exit 1
       fi
     else
-      OLLAMA_HOST=0.0.0.0:11434 nohup ollama serve >"$LOGFILE" 2>&1 &
+      # keep the model loaded for an hour: reloading a big model after every deck made translations time out
+      OLLAMA_HOST=0.0.0.0:11434 OLLAMA_KEEP_ALIVE="${OLLAMA_KEEP_ALIVE:-1h}" nohup ollama serve >"$LOGFILE" 2>&1 &
       echo $! >"$PIDFILE"
       for _ in $(seq 1 30); do up && break; sleep 1; done
       up || { echo "Ollama did not start. See $LOGFILE" >&2; exit 1; }

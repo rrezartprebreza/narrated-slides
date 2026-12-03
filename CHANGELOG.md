@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.10.2 (2026-12-03)
+
+- Subtitle translation: a slow answer (timeout) now falls back to smaller pieces instead of losing the language;
+  batches are smaller (15 lines).
+- run-ollama-mac.sh keeps the model loaded for an hour (`OLLAMA_KEEP_ALIVE`), so it isn't reloaded for every deck.
+
 ## v1.10.1 (2026-12-02)
 
 - Subtitle translation tries harder (smaller batches, retries, plain-text answers) and keeps a line in the original
